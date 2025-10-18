@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Users, DollarSign, Radio, CreditCard, ArrowUp, Clock, Plus, Minus, Gift, Crown, Star, Heart, ChartLine, TrendingUp } from "lucide-react";
+import { Users, DollarSign, Radio, CreditCard, ArrowUp, Clock, Plus, Minus, Gift, Crown, Star, Heart, LineChart, TrendingUp } from "lucide-react";
 import { formatCurrency, formatRelativeTime } from "@/lib/utils";
 
 export default function Dashboard() {
@@ -89,7 +89,7 @@ export default function Dashboard() {
           <CardContent>
             <div className="h-64 gradient-card-bg rounded-lg flex items-center justify-center">
               <div className="text-center">
-                <ChartLine className="text-6xl text-primary mb-4 mx-auto" />
+                <LineChart className="text-6xl text-primary mb-4 mx-auto" />
                 <p className="text-gray-500">Revenue Chart</p>
                 <p className="text-sm text-gray-400">Chart visualization will be here</p>
               </div>

@@ -23,7 +23,6 @@ import CallConfig from "@/pages/CallConfig";
 import CallTransactions from "@/pages/CallTransactions";
 
 // Update query client to include auth headers
-const originalQueryFn = queryClient.getDefaultOptions().queries?.queryFn;
 queryClient.setDefaultOptions({
   queries: {
     ...queryClient.getDefaultOptions().queries,
@@ -54,6 +53,9 @@ queryClient.setDefaultOptions({
   },
 });
 
+// Get the base URL from environment or use default
+const API_BASE_URL = 'https://gig-bak1.onrender.com/api';
+
 // Update apiRequest to include auth headers
 export const apiRequest = async (
   method: string,
@@ -61,8 +63,10 @@ export const apiRequest = async (
   data?: unknown | undefined,
 ): Promise<any> => {
   const token = localStorage.getItem("token");
+  // Ensure the URL is absolute by combining base URL with the endpoint
+  const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
   
-  const res = await fetch(url, {
+  const res = await fetch(fullUrl, {
     method,
     headers: {
       "Content-Type": "application/json",
