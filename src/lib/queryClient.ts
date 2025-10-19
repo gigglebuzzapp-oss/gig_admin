@@ -8,7 +8,7 @@ async function throwIfResNotOk(res: Response) {
 }
 
 // Get the base URL from environment or use default
-const API_BASE_URL = 'https://gig-bak1.onrender.com/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://gig-bak1.onrender.com');
 
 export async function apiRequest(
   method: string,
@@ -26,7 +26,7 @@ export async function apiRequest(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
+    mode: 'cors',
   });
 
   await throwIfResNotOk(res);
@@ -45,7 +45,7 @@ export const getQueryFn: <T>(options: {
     const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
     
     const res = await fetch(fullUrl, {
-      credentials: "include",
+      mode: 'cors',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

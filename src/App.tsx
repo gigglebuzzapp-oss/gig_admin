@@ -54,7 +54,7 @@ queryClient.setDefaultOptions({
 });
 
 // Get the base URL from environment or use default
-const API_BASE_URL = 'https://gig-bak1.onrender.com/api';
+const API_BASE_URL = 'https://gig-bak1.onrender.com';
 
 // Update apiRequest to include auth headers
 export const apiRequest = async (
