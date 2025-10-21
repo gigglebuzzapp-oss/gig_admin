@@ -21,6 +21,7 @@ import DocumentManagement from "@/pages/DocumentManagement";
 import BannerManagement from "@/pages/BannerManagement";
 import CallConfig from "@/pages/CallConfig";
 import CallTransactions from "@/pages/CallTransactions";
+import StoryManagement from "@/pages/StoryManagement";
 
 // Update query client to include auth headers
 queryClient.setDefaultOptions({
@@ -30,7 +31,13 @@ queryClient.setDefaultOptions({
       const token = localStorage.getItem("token");
       const url = context.queryKey[0] as string;
       
-      const response = await fetch(url, {
+      // Ensure the URL is absolute by combining base URL with the endpoint
+      const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
+      
+      console.log('🔍 App.tsx queryFn - Original URL:', url);
+      console.log('🔍 App.tsx queryFn - Full URL:', fullUrl);
+      
+      const response = await fetch(fullUrl, {
         credentials: "include",
         headers: {
           ...(token && { Authorization: `Bearer ${token}` }),
@@ -54,7 +61,10 @@ queryClient.setDefaultOptions({
 });
 
 // Get the base URL from environment or use default
-const API_BASE_URL = 'https://gig-bak1.onrender.com';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'; // Backend server URL
+
+// Debug: Log the API base URL
+console.log('🔍 App.tsx API_BASE_URL:', API_BASE_URL);
 
 // Update apiRequest to include auth headers
 export const apiRequest = async (
@@ -190,6 +200,14 @@ function Router() {
         {() => (
           <ProtectedRoute>
             <GiftManagement />
+          </ProtectedRoute>
+        )}
+      </Route>
+      
+      <Route path="/stories">
+        {() => (
+          <ProtectedRoute>
+            <StoryManagement />
           </ProtectedRoute>
         )}
       </Route>

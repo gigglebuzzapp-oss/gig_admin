@@ -14,18 +14,13 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
-    proxy: {
-      '/api': {
-        target: 'https://gig-bak1.onrender.com',
-        changeOrigin: true,
-      },
-    },
+    // No proxy needed - frontend and backend are hosted separately
   },
   build: {
     outDir: 'dist',
     sourcemap: true,
   },
   define: {
-    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(process.env.NODE_ENV === 'production' ? '' : 'https://gig-bak1.onrender.com'),
+    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(process.env.NODE_ENV === 'production' ? 'http://ec2-3-109-139-233.ap-south-1.compute.amazonaws.com:5000' : 'http://localhost:5000'),
   },
 })

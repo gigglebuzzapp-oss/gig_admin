@@ -8,7 +8,10 @@ async function throwIfResNotOk(res: Response) {
 }
 
 // Get the base URL from environment or use default
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://gig-bak1.onrender.com');
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'; // Backend server URL
+
+// Debug: Log the API base URL
+console.log('🔍 queryClient API_BASE_URL:', API_BASE_URL);
 
 export async function apiRequest(
   method: string,
@@ -19,6 +22,9 @@ export async function apiRequest(
   // Ensure the URL is absolute by combining base URL with the endpoint
   const fullUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
   
+  console.log('🔍 apiRequest - Original URL:', url);
+  console.log('🔍 apiRequest - Full URL:', fullUrl);
+  
   const res = await fetch(fullUrl, {
     method,
     headers: {
@@ -27,6 +33,7 @@ export async function apiRequest(
     },
     body: data ? JSON.stringify(data) : undefined,
     mode: 'cors',
+    cache: 'no-cache',
   });
 
   await throwIfResNotOk(res);
@@ -46,6 +53,7 @@ export const getQueryFn: <T>(options: {
     
     const res = await fetch(fullUrl, {
       mode: 'cors',
+      cache: 'no-cache',
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

@@ -21,6 +21,7 @@ import {
   Image,
   Monitor,
   Package,
+  MessageSquare,
 } from "lucide-react";
 
 const menuItems = [
@@ -33,6 +34,7 @@ const menuItems = [
   { path: "/call-transactions", label: "Call Transactions", icon: Phone },
   { path: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { path: "/gifts", label: "Gift Management", icon: Gift },
+  { path: "/stories", label: "Story Management", icon: MessageSquare },
   { path: "/moderation", label: "Moderation", icon: Shield },
   { path: "/payment-logs", label: "Payment Logs", icon: FileText },
   { path: "/documents", label: "Documents", icon: BookOpen },
