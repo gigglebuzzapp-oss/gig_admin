@@ -21,6 +21,6 @@ export default defineConfig({
     sourcemap: true,
   },
   define: {
-    'import.meta.env.VITE_API_BASE_URL': JSON.stringify(process.env.NODE_ENV === 'production' ? 'https://gig-bak1.onrender.com' : 'http://localhost:5000'),
+    'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://gig-bak1.onrender.com'),
   },
 })

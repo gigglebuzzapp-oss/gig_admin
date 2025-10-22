@@ -8,10 +8,17 @@ async function throwIfResNotOk(res: Response) {
 }
 
 // Get the base URL from environment or use default
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'; // Backend server URL
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://gig-bak1.onrender.com'; // Always use backend URL
+
+// Ensure we're using the correct backend URL
+if (!API_BASE_URL.includes('gig-bak1.onrender.com')) {
+  console.error('❌ Wrong API URL detected:', API_BASE_URL);
+  console.error('❌ Expected: https://gig-bak1.onrender.com');
+}
 
 // Debug: Log the API base URL
 console.log('🔍 queryClient API_BASE_URL:', API_BASE_URL);
+console.log('🔍 queryClient VITE_API_BASE_URL env:', import.meta.env.VITE_API_BASE_URL);
 
 export async function apiRequest(
   method: string,

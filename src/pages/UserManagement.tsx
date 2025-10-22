@@ -37,15 +37,10 @@ export default function UserManagement() {
     queryKey: ["/api/users", searchQuery],
     queryFn: async () => {
       const url = searchQuery ? `/api/users?search=${encodeURIComponent(searchQuery)}` : "/api/users";
-      const token = localStorage.getItem("token");
-      const response = await fetch(url, { 
-        credentials: "include",
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      });
-      if (!response.ok) throw new Error("Failed to fetch users");
-      return response.json();
+      const response = await apiRequest("GET", url);
+      const result = await response.json();
+      console.log('🔍 Users API response:', result);
+      return result;
     },
   });
 
@@ -522,7 +517,7 @@ export default function UserManagement() {
         {/* Users Table */}
         <Card>
           <CardHeader>
-            <CardTitle>All Users ({users?.length || 0})</CardTitle>
+            <CardTitle>All Users ({Array.isArray(users) ? users.length : 0})</CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -545,7 +540,7 @@ export default function UserManagement() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users?.map((user: User) => (
+                  {Array.isArray(users) ? users.map((user: User) => (
                     <TableRow key={user.id} className="hover:bg-gray-50">
                       <TableCell>
                         <div className="flex items-center space-x-3">
@@ -736,12 +731,12 @@ export default function UserManagement() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  )) : null}
                 </TableBody>
               </Table>
             )}
             
-            {!isLoading && (!users || users.length === 0) && (
+            {!isLoading && (!Array.isArray(users) || users.length === 0) && (
               <div className="text-center py-8 text-gray-500">
                 No users found
               </div>

@@ -83,28 +83,11 @@ export default function Login() {
             </Button>
           </form>
           
-          <div className="mt-4 text-center text-sm text-gray-600">
-            <p>Demo credentials:</p>
-            <p><strong>Username:</strong> admin</p>
-            <p><strong>Password:</strong> admin123</p>
-          </div>
+        
         </CardContent>
         
-        {/* Author Details Footer */}
-        <div className="px-6 py-4 bg-gray-50 border-t text-center text-xs text-gray-500">
-          <p>Developed by <strong className="text-gray-700">Ramadurga Srinadh</strong></p>
-          <p>
-            <a 
-              href="https://techweblabs.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 font-medium"
-            >
-              Techweblabs
-            </a>
-          </p>
-          <p className="text-gray-400">ramadurga@techweblabs.com</p>
-        </div>
+       
+       
       </Card>
     </div>
   );

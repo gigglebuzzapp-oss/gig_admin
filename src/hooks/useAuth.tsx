@@ -32,10 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkAuth = async () => {
     try {
+      console.log('🔍 Checking auth...');
       const response = await apiRequest("GET", "/api/auth/me");
       const data = await response.json();
+      console.log('🔍 Auth response:', data);
       setAdmin(data.admin);
     } catch (error) {
+      console.error('Auth check failed:', error);
       localStorage.removeItem("token");
     } finally {
       setIsLoading(false);
@@ -43,12 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (username: string, password: string) => {
+    console.log('🔍 Attempting login...');
     const response = await apiRequest("POST", "/api/auth/login", {
       username,
       password,
     });
     
     const data = await response.json();
+    console.log('🔍 Login response:', data);
     localStorage.setItem("token", data.token);
     setAdmin(data.admin);
   };

@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -30,7 +29,8 @@ import {
   Trash2,
   CheckCircle,
   XCircle,
-  Target
+  Target,
+  Clock
 } from "lucide-react";
 import { z } from "zod";
 
@@ -70,6 +70,10 @@ interface Story {
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
   user?: {
     id: string;
     name: string;
@@ -81,87 +85,44 @@ interface Story {
 
 export default function StoryManagement() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
-  const [activeTab, setActiveTab] = useState("all");
+  const [rejectReason, setRejectReason] = useState("");
   const { toast } = useToast();
 
+  // Debug modal state
+  console.log('🔍 Modal state:', { isViewDialogOpen, selectedStory: selectedStory?.id });
+
   const { data: stories, isLoading } = useQuery({
-    queryKey: ["/api/v1/app/stories", searchQuery],
+    queryKey: ["/api/stories", searchQuery],
     queryFn: async () => {
-      const url = searchQuery ? `/api/v1/app/stories?search=${encodeURIComponent(searchQuery)}` : "/api/v1/app/stories";
-      const token = localStorage.getItem("token");
-      const response = await fetch(url, { 
-        credentials: "include",
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      });
-      if (!response.ok) throw new Error("Failed to fetch stories");
-      return response.json();
+      const url = searchQuery ? `/api/stories?search=${encodeURIComponent(searchQuery)}` : "/api/stories";
+      const response = await apiRequest("GET", url);
+      const data = await response.json();
+      console.log('🔍 Stories API response:', data);
+      return data;
     },
   });
 
   const { data: companyStories } = useQuery({
-    queryKey: ["/api/v1/app/admin/company-stories"],
+    queryKey: ["/api/company-stories"],
     queryFn: async () => {
-      const token = localStorage.getItem("token");
-      const response = await fetch("/api/v1/app/admin/company-stories", { 
-        credentials: "include",
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-      });
-      if (!response.ok) throw new Error("Failed to fetch company stories");
-      return response.json();
-    },
-  });
-
-  const createStoryMutation = useMutation({
-    mutationFn: async (data: StoryFormData) => {
-      const token = localStorage.getItem("token");
-      const response = await fetch("/api/v1/app/admin/company-stories", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-        credentials: "include",
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw new Error("Failed to create story");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/v1/app/admin/company-stories"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/v1/app/stories"] });
-      toast({ title: "Success", description: "Company story created successfully" });
-      setIsCreateDialogOpen(false);
-    },
-    onError: (error) => {
-      toast({ title: "Error", description: error.message });
+      const response = await apiRequest("GET", "/api/company-stories");
+      const data = await response.json();
+      console.log('🔍 Company Stories API response:', data);
+      return data;
     },
   });
 
   const updatePriorityMutation = useMutation({
     mutationFn: async ({ storyId, priority }: { storyId: string; priority: number }) => {
-      const token = localStorage.getItem("token");
-      const response = await fetch(`/api/v1/app/admin/stories/${storyId}/priority`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-        credentials: "include",
-        body: JSON.stringify({ priority }),
-      });
-      if (!response.ok) throw new Error("Failed to update priority");
-      return response.json();
+      return apiRequest("PUT", `/api/stories/${storyId}/priority`, { priority });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/v1/app/admin/company-stories"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/v1/app/stories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/company-stories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stories"] });
       toast({ title: "Success", description: "Story priority updated successfully" });
     },
     onError: (error) => {
@@ -169,19 +130,43 @@ export default function StoryManagement() {
     },
   });
 
-  const form = useForm<StoryFormData>({
-    resolver: zodResolver(storyFormSchema),
-    defaultValues: {
-      content: "",
-      mediaUrl: "",
-      mediaType: "image",
-      storyUrl: "",
-      urlTitle: "",
-      urlDescription: "",
-      urlImage: "",
-      companyName: "",
-      priority: 100,
-      targetGender: "all",
+  const approveStoryMutation = useMutation({
+    mutationFn: async (storyId: string) => {
+      return apiRequest("POST", `/api/stories/${storyId}/approve`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stories"] });
+      toast({ title: "Success", description: "Story approved successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message });
+    },
+  });
+
+  const rejectStoryMutation = useMutation({
+    mutationFn: async ({ storyId, reason }: { storyId: string; reason: string }) => {
+      return apiRequest("POST", `/api/stories/${storyId}/reject`, { reason });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stories"] });
+      toast({ title: "Success", description: "Story rejected successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message });
+    },
+  });
+
+  const toggleStoryStatusMutation = useMutation({
+    mutationFn: async ({ storyId, isActive }: { storyId: string; isActive: boolean }) => {
+      return apiRequest("PUT", `/api/stories/${storyId}/toggle-status`, { isActive });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/company-stories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stories"] });
+      toast({ title: "Success", description: "Story status updated successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message });
     },
   });
 
@@ -200,10 +185,6 @@ export default function StoryManagement() {
       targetGender: "all",
     },
   });
-
-  const onSubmit = (data: StoryFormData) => {
-    createStoryMutation.mutate(data);
-  };
 
   const onEditSubmit = (data: StoryFormData) => {
     if (selectedStory) {
@@ -232,11 +213,42 @@ export default function StoryManagement() {
     setIsEditDialogOpen(true);
   };
 
-  const filteredStories = stories?.stories?.filter((story: Story) => {
-    if (activeTab === "company") return story.isCompanyStory;
-    if (activeTab === "user") return !story.isCompanyStory;
-    return true;
-  }) || [];
+  const handleViewStory = (story: Story) => {
+    console.log('🔍 Opening story modal for:', story.id);
+    console.log('📋 Story data:', story);
+    setSelectedStory(story);
+    setIsViewDialogOpen(true);
+    console.log('✅ Modal state set - isViewDialogOpen should be true');
+  };
+
+  const handleApproveStory = (story: Story) => {
+    approveStoryMutation.mutate(story.id);
+  };
+
+  const handleRejectStory = (story: Story) => {
+    setSelectedStory(story);
+    setRejectReason("");
+    setIsRejectDialogOpen(true);
+  };
+
+  const handleRejectConfirm = () => {
+    if (selectedStory && rejectReason.trim()) {
+      rejectStoryMutation.mutate({ 
+        storyId: selectedStory.id, 
+        reason: rejectReason.trim() 
+      });
+      setIsRejectDialogOpen(false);
+    }
+  };
+
+  const handleToggleStoryStatus = (story: Story) => {
+    toggleStoryStatusMutation.mutate({
+      storyId: story.id,
+      isActive: !story.isActive
+    });
+  };
+
+  const filteredStories = stories?.stories || [];
 
   const getGenderBadgeColor = (gender: string) => {
     switch (gender) {
@@ -259,218 +271,50 @@ export default function StoryManagement() {
           <div>
             <h1 className="text-3xl font-bold">Story Management</h1>
             <p className="text-muted-foreground">
-              Manage user stories and create company stories
+              Manage user stories and approve/reject them
             </p>
           </div>
-          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="mr-2 h-4 w-4" />
-                Create Company Story
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Create Company Story</DialogTitle>
-              </DialogHeader>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="content"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Story Content</FormLabel>
-                        <FormControl>
-                          <Textarea
-                            placeholder="Enter story content..."
-                            className="min-h-[100px]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="companyName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Company Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Enter company name..." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={form.control}
-                      name="priority"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Priority (0-1000)</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="number"
-                              min="0"
-                              max="1000"
-                              {...field}
-                              onChange={(e) => field.onChange(parseInt(e.target.value))}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <FormField
-                    control={form.control}
-                    name="targetGender"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Target Gender</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select target gender" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="all">All Users</SelectItem>
-                            <SelectItem value="male">Male Users</SelectItem>
-                            <SelectItem value="female">Female Users</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="mediaUrl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Media URL (Optional)</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://example.com/image.jpg" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="mediaType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Media Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select media type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="image">Image</SelectItem>
-                            <SelectItem value="video">Video</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="space-y-4">
-                    <h4 className="text-sm font-medium">External Link (Optional)</h4>
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="storyUrl"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Link URL</FormLabel>
-                            <FormControl>
-                              <Input placeholder="https://example.com" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="urlTitle"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Link Title</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Link title..." {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    
-                    <FormField
-                      control={form.control}
-                      name="urlDescription"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Link Description</FormLabel>
-                          <FormControl>
-                            <Textarea placeholder="Link description..." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={form.control}
-                      name="urlImage"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Link Preview Image</FormLabel>
-                          <FormControl>
-                            <Input placeholder="https://example.com/preview.jpg" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <div className="flex justify-end space-x-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setIsCreateDialogOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={createStoryMutation.isPending}>
-                      {createStoryMutation.isPending ? "Creating..." : "Create Story"}
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            </DialogContent>
-          </Dialog>
+          <div className="flex items-center space-x-2">
+            <Button onClick={() => window.location.href = '/company-stories'}>
+              <Building2 className="mr-2 h-4 w-4" />
+              Company Stories
+            </Button>
+            <Button onClick={() => window.location.href = '/create-company-story'}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Company Story
+            </Button>
+            <Button 
+              onClick={() => {
+                console.log('🧪 Test modal button clicked');
+                alert('Test button clicked - modal should open');
+                setIsViewDialogOpen(true);
+                setSelectedStory({
+                  id: 'test',
+                  userId: 'test-user',
+                  content: 'This is a test story content',
+                  isActive: true,
+                  views: 10,
+                  likes: 5,
+                  comments: 2,
+                  isCompanyStory: false,
+                  priority: 100,
+                  expiresAt: new Date().toISOString(),
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
+                } as Story);
+              }}
+              variant="outline"
+            >
+              Test Modal
+            </Button>
+          </div>
         </div>
+
 
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Stories</CardTitle>
+              <CardTitle>Story Management</CardTitle>
               <div className="flex items-center space-x-2">
                 <div className="relative">
                   <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -485,19 +329,12 @@ export default function StoryManagement() {
             </div>
           </CardHeader>
           <CardContent>
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList>
-                <TabsTrigger value="all">All Stories</TabsTrigger>
-                <TabsTrigger value="company">Company Stories</TabsTrigger>
-                <TabsTrigger value="user">User Stories</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value={activeTab} className="mt-4">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Story</TableHead>
                       <TableHead>Type</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead>Target</TableHead>
                       <TableHead>Priority</TableHead>
                       <TableHead>Stats</TableHead>
@@ -508,13 +345,13 @@ export default function StoryManagement() {
                   <TableBody>
                     {isLoading ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8">
+                        <TableCell colSpan={8} className="text-center py-8">
                           Loading stories...
                         </TableCell>
                       </TableRow>
                     ) : filteredStories.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8">
+                        <TableCell colSpan={8} className="text-center py-8">
                           No stories found
                         </TableCell>
                       </TableRow>
@@ -558,6 +395,34 @@ export default function StoryManagement() {
                             </Badge>
                           </TableCell>
                           <TableCell>
+                            {!story.isCompanyStory && (
+                              <Badge 
+                                variant={
+                                  story.approvalStatus === 'approved' ? 'default' : 
+                                  story.approvalStatus === 'rejected' ? 'destructive' : 
+                                  'secondary'
+                                }
+                              >
+                                {story.approvalStatus === 'approved' ? (
+                                  <>
+                                    <CheckCircle className="mr-1 h-3 w-3" />
+                                    Approved
+                                  </>
+                                ) : story.approvalStatus === 'rejected' ? (
+                                  <>
+                                    <XCircle className="mr-1 h-3 w-3" />
+                                    Rejected
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="mr-1 h-3 w-3" />
+                                    {story.approvalStatus ? 'Pending' : 'Legacy (Needs Migration)'}
+                                  </>
+                                )}
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
                             {story.targetGender && story.targetGender !== "all" && (
                               <Badge className={getGenderBadgeColor(story.targetGender)}>
                                 <Target className="mr-1 h-3 w-3" />
@@ -595,7 +460,21 @@ export default function StoryManagement() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center space-x-2">
-                              {story.isCompanyStory && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  console.log('🔍 View button clicked for story:', story.id);
+                                  handleViewStory(story);
+                                }}
+                                className="text-blue-600 hover:text-blue-700"
+                                type="button"
+                              >
+                                <Eye className="h-3 w-3" />
+                              </Button>
+                              {story.isCompanyStory ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -603,6 +482,31 @@ export default function StoryManagement() {
                                 >
                                   <Edit className="h-3 w-3" />
                                 </Button>
+                              ) : (
+                                <>
+                                  {(story.approvalStatus !== 'approved' && story.approvalStatus !== 'rejected') && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleApproveStory(story)}
+                                      disabled={approveStoryMutation.isPending}
+                                      className="text-green-600 hover:text-green-700"
+                                    >
+                                      <CheckCircle className="h-3 w-3" />
+                                    </Button>
+                                  )}
+                                  {(story.approvalStatus !== 'approved' && story.approvalStatus !== 'rejected') && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleRejectStory(story)}
+                                      disabled={rejectStoryMutation.isPending}
+                                      className="text-red-600 hover:text-red-700"
+                                    >
+                                      <XCircle className="h-3 w-3" />
+                                    </Button>
+                                  )}
+                                </>
                               )}
                             </div>
                           </TableCell>
@@ -611,10 +515,199 @@ export default function StoryManagement() {
                     )}
                   </TableBody>
                 </Table>
-              </TabsContent>
-            </Tabs>
           </CardContent>
         </Card>
+
+        {/* View Story Dialog - Simplified */}
+        <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>View Story</DialogTitle>
+            </DialogHeader>
+            
+            {selectedStory && (
+              <div style={{ padding: '20px', backgroundColor: '#f9f9f9', borderRadius: '8px' }}>
+                <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Story Content:</h3>
+                <p style={{ marginBottom: '20px', padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                  {selectedStory.content || 'No content available'}
+                </p>
+                
+                {/* Media Section */}
+                {selectedStory.mediaUrl && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Media:</h3>
+                    <div style={{ textAlign: 'center', padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                      {selectedStory.mediaType === 'image' ? (
+                        <div>
+                          <img 
+                            src={selectedStory.mediaUrl} 
+                            alt="Story media" 
+                            style={{ 
+                              maxWidth: '100%', 
+                              maxHeight: '300px', 
+                              borderRadius: '4px',
+                              objectFit: 'contain'
+                            }}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              e.currentTarget.nextElementSibling.style.display = 'block';
+                            }}
+                          />
+                          <div style={{ display: 'none', padding: '20px', backgroundColor: '#f0f0f0', borderRadius: '4px' }}>
+                            <p style={{ color: '#666', marginBottom: '10px' }}>❌ Failed to load image</p>
+                            <p style={{ color: '#999', fontSize: '12px', marginBottom: '5px' }}>URL: {selectedStory.mediaUrl}</p>
+                            <p style={{ color: '#999', fontSize: '12px' }}>This might be a placeholder URL or the image is not accessible.</p>
+                          </div>
+                        </div>
+                      ) : selectedStory.mediaType === 'video' ? (
+                        <div>
+                          <video 
+                            src={selectedStory.mediaUrl} 
+                            controls 
+                            style={{ 
+                              maxWidth: '100%', 
+                              maxHeight: '300px', 
+                              borderRadius: '4px'
+                            }}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              e.currentTarget.nextElementSibling.style.display = 'block';
+                            }}
+                          />
+                          <div style={{ display: 'none', padding: '20px', backgroundColor: '#f0f0f0', borderRadius: '4px' }}>
+                            <p style={{ color: '#666', marginBottom: '10px' }}>❌ Failed to load video</p>
+                            <p style={{ color: '#999', fontSize: '12px', marginBottom: '5px' }}>URL: {selectedStory.mediaUrl}</p>
+                            <p style={{ color: '#999', fontSize: '12px' }}>This might be a placeholder URL or the video is not accessible.</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ padding: '20px', backgroundColor: '#f0f0f0', borderRadius: '4px' }}>
+                          <p style={{ color: '#666' }}>Media type not supported: {selectedStory.mediaType}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Story URL */}
+                {selectedStory.storyUrl && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Link:</h3>
+                    <div style={{ padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                      {selectedStory.urlImage && (
+                        <img 
+                          src={selectedStory.urlImage} 
+                          alt="Link preview" 
+                          style={{ 
+                            width: '100%', 
+                            height: '120px', 
+                            objectFit: 'cover', 
+                            borderRadius: '4px', 
+                            marginBottom: '10px' 
+                          }}
+                        />
+                      )}
+                      <a 
+                        href={selectedStory.storyUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        style={{ color: '#2563eb', textDecoration: 'underline', wordBreak: 'break-all' }}
+                      >
+                        {selectedStory.urlTitle || selectedStory.storyUrl}
+                      </a>
+                      {selectedStory.urlDescription && (
+                        <p style={{ marginTop: '5px', fontSize: '14px', color: '#666' }}>
+                          {selectedStory.urlDescription}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                
+                <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Story Details:</h3>
+                <div style={{ marginBottom: '20px', padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                  <p><strong>Type:</strong> {selectedStory.isCompanyStory ? 'Company' : 'User'}</p>
+                  <p><strong>Status:</strong> {selectedStory.approvalStatus || 'Legacy'}</p>
+                  <p><strong>Views:</strong> {selectedStory.views || 0}</p>
+                  <p><strong>Likes:</strong> {selectedStory.likes || 0}</p>
+                  <p><strong>Comments:</strong> {selectedStory.comments || 0}</p>
+                  <p><strong>Priority:</strong> {selectedStory.priority || 0}</p>
+                  <p><strong>Created:</strong> {selectedStory.createdAt ? new Date(selectedStory.createdAt).toLocaleString() : 'Unknown'}</p>
+                  <p><strong>Expires:</strong> {selectedStory.expiresAt ? new Date(selectedStory.expiresAt).toLocaleString() : 'Unknown'}</p>
+                </div>
+                
+                {/* User Information */}
+                {selectedStory.user ? (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>User Information:</h3>
+                    <div style={{ padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                      <p><strong>Name:</strong> {selectedStory.user.name || 'Unknown'}</p>
+                      <p><strong>Username:</strong> @{selectedStory.user.username || 'unknown'}</p>
+                      <p><strong>Gender:</strong> {selectedStory.user.gender || 'Unknown'}</p>
+                    </div>
+                  </div>
+                ) : !selectedStory.isCompanyStory ? (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>User Information:</h3>
+                    <div style={{ padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                      <p style={{ color: '#666' }}>User information not available</p>
+                      <p style={{ fontSize: '12px', color: '#999' }}>User ID: {selectedStory.userId}</p>
+                    </div>
+                  </div>
+                ) : null}
+                
+                {/* Company Information */}
+                {selectedStory.companyName && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <h3 style={{ marginBottom: '10px', fontWeight: 'bold' }}>Company Information:</h3>
+                    <div style={{ padding: '10px', backgroundColor: 'white', borderRadius: '4px' }}>
+                      <p><strong>Company:</strong> {selectedStory.companyName}</p>
+                    </div>
+                  </div>
+                )}
+                
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsViewDialogOpen(false)}
+                  >
+                    Close
+                  </Button>
+                  {!selectedStory.isCompanyStory && (selectedStory.approvalStatus !== 'approved' && selectedStory.approvalStatus !== 'rejected') && (
+                    <>
+                      <Button
+                        onClick={() => {
+                          handleApproveStory(selectedStory);
+                          setIsViewDialogOpen(false);
+                        }}
+                        disabled={approveStoryMutation.isPending}
+                        style={{ backgroundColor: '#10b981', color: 'white' }}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          handleRejectStory(selectedStory);
+                          setIsViewDialogOpen(false);
+                        }}
+                        disabled={rejectStoryMutation.isPending}
+                        style={{ backgroundColor: '#ef4444', color: 'white' }}
+                      >
+                        Reject
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {!selectedStory && (
+              <div style={{ padding: '20px', textAlign: 'center' }}>
+                <p>No story selected</p>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {/* Edit Story Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -658,6 +751,43 @@ export default function StoryManagement() {
                 </div>
               </form>
             </Form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Reject Story Dialog */}
+        <Dialog open={isRejectDialogOpen} onOpenChange={setIsRejectDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Reject Story</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium">Rejection Reason</label>
+                <Textarea
+                  placeholder="Enter reason for rejection..."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div className="flex justify-end space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsRejectDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleRejectConfirm}
+                  disabled={rejectStoryMutation.isPending || !rejectReason.trim()}
+                  className="bg-red-600 hover:bg-red-700"
+                >
+                  {rejectStoryMutation.isPending ? "Rejecting..." : "Reject Story"}
+                </Button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
       </div>

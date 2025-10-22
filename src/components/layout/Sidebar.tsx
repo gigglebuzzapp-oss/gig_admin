@@ -22,6 +22,7 @@ import {
   Monitor,
   Package,
   MessageSquare,
+  Building2,
 } from "lucide-react";
 
 const menuItems = [
@@ -35,6 +36,7 @@ const menuItems = [
   { path: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { path: "/gifts", label: "Gift Management", icon: Gift },
   { path: "/stories", label: "Story Management", icon: MessageSquare },
+  { path: "/company-stories", label: "Company Stories", icon: Building2 },
   { path: "/moderation", label: "Moderation", icon: Shield },
   { path: "/payment-logs", label: "Payment Logs", icon: FileText },
   { path: "/documents", label: "Documents", icon: BookOpen },
@@ -50,6 +52,9 @@ interface SidebarProps {
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const [location] = useLocation();
   const { admin, logout } = useAuth();
+
+  console.log('🔍 Sidebar - admin:', admin);
+  console.log('🔍 Sidebar - menuItems count:', menuItems.length);
 
   return (
     <>
@@ -118,21 +123,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
         </div>
 
-        {/* Company Footer */}
-        <div className="flex-shrink-0 p-3 border-t border-gray-100 bg-gray-50">
-          <div className="text-center text-xs text-gray-500">
-            <p className="font-medium text-gray-600 mb-1">Developed by</p>
-            <p className="font-semibold text-gray-700">Ramadurga Srinadh</p>
-            <a 
-              href="https://techweblabs.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 font-medium block mt-1"
-            >
-              Techweblabs
-            </a>
-          </div>
-        </div>
+ 
       </div>
     </>
   );

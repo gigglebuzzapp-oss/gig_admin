@@ -295,25 +295,7 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Developer Credits */}
-      <div className="mt-8 text-center py-6 border-t border-gray-200">
-        <div className="text-sm text-gray-500">
-          <p className="mb-2">
-            <span className="font-semibold text-gray-700">Developed by Ramadurga Srinadh</span>
-          </p>
-          <p className="mb-1">
-            <a 
-              href="https://techweblabs.com" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 font-medium"
-            >
-              Techweblabs
-            </a>
-          </p>
-          <p className="text-gray-400">ramadurga@techweblabs.com</p>
-        </div>
-      </div>
+    
     </AdminLayout>
   );
 }
